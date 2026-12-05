@@ -1,0 +1,6 @@
+{
+    "finishedAt":  "2026-12-05 23:29",
+    "minutes":  16.5,
+    "auction":  "성공 (11764 건)",
+    "onbid":  "실패: 요청 실패: https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2?serviceKey=***\u0026pageNo=1\u0026numOfRows=100\u0026resultType=json\u0026prptDivCd=0007%2C0010%2C0005%2C0004%2C0002%2C0003%2C0006%2C0008%2C0011%2C0013\u0026pvctTrgtYn=N\u0026lctnSdnm=%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C → 직전 공매 데이터(12-05 19:31)로 대체"
+}
