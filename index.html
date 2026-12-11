@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>경매물건 지도</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=20261206c">
+</head>
+<body>
+<aside id="panel" aria-label="검색·필터">
+  <header>
+    <button type="button" id="panelClose" class="panel-close" aria-label="필터 닫기">×</button>
+    <h1>경매물건 지도</h1>
+    <p id="summary">불러오는 중…</p>
+  </header>
+
+  <form id="search" class="search" role="search" autocomplete="off">
+    <input type="search" id="searchInput" placeholder="장소·주소·사건번호 검색" aria-label="장소 검색">
+    <button type="submit">검색</button>
+  </form>
+  <div id="searchResults" class="search-results" hidden></div>
+
+  <section id="mbti" class="mbti" aria-label="내 투자 기준">
+    <div class="mbti-head">
+      <div><small>내 투자 기준</small><b id="mbtiName">불러오는 중…</b></div>
+      <button type="button" id="mbtiEdit" class="mbti-edit">기준 수정</button>
+    </div>
+    <label class="stage"><input type="checkbox" id="st1"><span class="st-no">1</span><span class="st-body"><b>지역·예산</b><small id="st1Desc"></small></span><span class="st-n" id="st1N"></span></label>
+    <label class="stage"><input type="checkbox" id="st2"><span class="st-no">2</span><span class="st-body"><b>유형·면적·유찰</b><small id="st2Desc"></small></span><span class="st-n" id="st2N"></span></label>
+    <label class="stage"><input type="checkbox" id="st3"><span class="st-no">3</span><span class="st-body"><b>특수권리 신호</b><small id="st3Desc"></small></span><span class="st-n" id="st3N"></span></label>
+    <label class="stage"><input type="checkbox" id="st4"><span class="st-no">4</span><span class="st-body"><b>점유·명도</b><small id="st4Desc"></small></span><span class="st-n" id="st4N"></span></label>
+    <label class="stage"><input type="checkbox" id="st5"><span class="st-no">5</span><span class="st-body"><b>건물·환금성</b><small id="st5Desc"></small></span><span class="st-n" id="st5N"></span></label>
+    <p class="mbti-note" id="mbtiNote"></p>
+  </section>
+
+  <form id="filters" autocomplete="off">
+    <fieldset>
+      <legend>최저매각가격 <small>(만원)</small></legend>
+      <div class="range">
+        <input type="number" id="minPrice" min="0" step="100" placeholder="하한" inputmode="numeric">
+        <span>~</span>
+        <input type="number" id="maxPrice" min="0" step="100" placeholder="상한" inputmode="numeric">
+      </div>
+      <div class="chips" id="pricePresets">
+        <button type="button" data-max="10000">1억 이하</button>
+        <button type="button" data-min="10000" data-max="30000">1~3억</button>
+        <button type="button" data-min="30000" data-max="100000">3~10억</button>
+        <button type="button" data-min="100000">10억 이상</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>유찰횟수</legend>
+      <div class="range">
+        <input type="number" id="minFail" min="0" step="1" placeholder="최소" inputmode="numeric">
+        <span>~</span>
+        <input type="number" id="maxFail" min="0" step="1" placeholder="최대" inputmode="numeric">
+        <span>회</span>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>면적 <small>(㎡)</small> <small id="areaPyeong" class="pyeong"></small></legend>
+      <div class="range">
+        <input type="number" id="minArea" min="0" step="1" placeholder="최소" inputmode="decimal">
+        <span>~</span>
+        <input type="number" id="maxArea" min="0" step="1" placeholder="최대" inputmode="decimal">
+        <span>㎡</span>
+      </div>
+      <div class="chips" id="areaPresets">
+        <button type="button" data-max="40">~40㎡ <small>(12평)</small></button>
+        <button type="button" data-min="40" data-max="60">40~60㎡</button>
+        <button type="button" data-min="60" data-max="85">60~85㎡</button>
+        <button type="button" data-min="85" data-max="135">85~135㎡</button>
+        <button type="button" data-min="135">135㎡~</button>
+      </div>
+      <p class="hint" id="areaHint"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>교통·개발 호재 <small>(가장 가까운 예정 역·개발사업까지)</small></legend>
+      <select id="hjRadius" aria-label="호재까지 거리">
+        <option value="">거리 상관없음</option>
+        <option value="0.5">500m 이내</option>
+        <option value="1">1km 이내</option>
+        <option value="2">2km 이내</option>
+      </select>
+      <p class="hint">지도 위 '호재' 버튼으로 수도권 철도 노선·예정 역과 신도시·업무지구 등 개발사업을 켜고 끌 수 있어요. 위치는 대략이에요.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>용도 <button type="button" class="link" id="usageAll">전체</button> <button type="button" class="link" id="usageNone">해제</button></legend>
+      <div id="usageList" class="usage-list"></div>
+    </fieldset>
+
+    <button type="reset" class="reset">필터 초기화</button>
+  </form>
+  <p id="error" role="alert" hidden></p>
+</aside>
+<main id="stage">
+  <div id="mapWrap">
+    <div id="map" aria-label="지도"></div>
+    <div class="map-tools">
+      <button type="button" id="dashOpen" class="map-btn dash-btn" title="오늘 볼 물건 요약">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M5 20V11M12 20V5M19 20v-6"/></svg>
+        <span>오늘 볼 물건</span>
+      </button>
+      <div class="menu-wrap">
+        <button type="button" id="anaBtn" class="map-btn" aria-haspopup="true" aria-expanded="false" aria-controls="anaMenu">분석 <span aria-hidden="true">▾</span></button>
+        <div id="anaMenu" class="tool-menu" hidden>
+          <button type="button" id="scrOpen" title="경기 아파트 경매·공매 저평가 판별 (TOP 5 · A~D 등급)">저평가 판별<small>어떤 물건이 싼가</small></button>
+          <button type="button" id="mktOpen" title="지역별 갭투자 가능 단지 · 빌라 동단위 분석 (국토부 실거래)">시세분석<small>이 지역·단지 시세는</small></button>
+          <button type="button" id="calcOpen" title="낙찰 물건 세후수익 계산기 (8대 비용·세금, 세율은 법령 개정 시 자동 반영)">세후수익<small>사면 얼마 남나</small></button>
+        </div>
+      </div>
+      <button type="button" id="panelOpen" class="map-btn mobile-only" aria-controls="panel">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M4 6h16M7 12h10M10 18h4"/></svg>
+        <span>검색·필터</span>
+      </button>
+      <div class="menu-wrap">
+        <button type="button" id="mapBtn" class="map-btn" aria-haspopup="true" aria-expanded="false" aria-controls="mapMenu">지도 <span aria-hidden="true">▾</span></button>
+        <div id="mapMenu" class="tool-menu" hidden>
+          <button type="button" id="hjToggle" class="hj-btn" aria-pressed="false" title="수도권 철도 호재(노선·예정 역)와 개발사업(신도시·업무지구 등) 위치를 켜고 끕니다">호재 표시<small>철도·개발사업 위치</small></button>
+          <button type="button" id="rvToggle" aria-pressed="false" title="로드뷰가 있는 도로를 파란선으로 표시합니다. 선을 클릭하면 로드뷰가 열립니다.">로드뷰 도로<small>파란선을 누르면 로드뷰</small></button>
+          <div id="mapType" class="map-type" role="group" aria-label="지도 종류">
+            <button type="button" data-type="ROADMAP" aria-pressed="true">일반지도</button>
+            <button type="button" data-type="HYBRID" aria-pressed="false">스카이뷰</button>
+          </div>
+          <button type="button" id="reloadBtn" title="지금 보는 위치·필터 그대로 매물 데이터를 다시 불러옵니다">매물 새로고침<small>위치·필터 그대로 다시 불러오기</small></button>
+        </div>
+      </div>
+    </div>
+    <p id="rvHint" class="map-hint" hidden>파란선 위를 클릭하면 로드뷰가 열립니다</p>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+  <section id="rvPane" aria-label="로드뷰" hidden>
+    <div id="roadview"></div>
+    <p id="rvMsg" class="rv-msg" hidden></p>
+    <button type="button" id="rvClose" class="rv-close" aria-label="로드뷰 닫기">×</button>
+  </section>
+</main>
+<aside id="list" aria-label="물건 목록" data-sheet="peek">
+  <div class="list-head">
+    <button type="button" id="sheetHandle" class="sheet-handle mobile-only" aria-label="물건 목록 펼치기·접기"><span></span></button>
+    <h2 id="sheetTitle">물건 목록 <span id="listCount"></span></h2>
+    <select id="sort" aria-label="정렬">
+      <option value="date">매각기일 빠른순</option>
+      <option value="priceAsc">최저가 낮은순</option>
+      <option value="priceDesc">최저가 높은순</option>
+      <option value="fail">유찰 많은순</option>
+      <option value="rate">최저가율 낮은순</option>
+      <option value="market">시세 대비 낮은순</option>
+      <option value="areaDesc">면적 넓은순</option>
+      <option value="areaAsc">면적 좁은순</option>
+    </select>
+    <div class="src-toggle" id="sourceToggle" role="group" aria-label="경매·공매 구분">
+      <label class="src src-auction"><input type="checkbox" name="source" value="경매" checked> 경매 <span class="n" data-src="경매"></span></label>
+      <label class="src src-onbid"><input type="checkbox" name="source" value="공매" checked> 공매 <span class="n" data-src="공매"></span></label>
+    </div>
+    <label class="inview"><input type="checkbox" id="inView" checked> 지도 화면 안 물건만</label>
+  </div>
+  <ol id="listItems" class="list-items"></ol>
+  <p id="listEmpty" class="list-empty" hidden>조건에 맞는 물건이 없습니다.</p>
+  <button type="button" id="listMore" class="list-more" hidden>더 보기</button>
+</aside>
+<dialog id="critDlg" class="crit-dlg" aria-labelledby="critTitle">
+  <form id="critForm" method="dialog">
+    <header><h2 id="critTitle">내 투자 기준 수정</h2><button type="button" class="dlg-x" data-close aria-label="닫기">×</button></header>
+    <div class="crit-body">
+      <p class="crit-src" id="critSrc"></p>
+      <fieldset>
+        <legend>1단계 · 지역</legend>
+        <div class="chips" id="critRegions"></div>
+        <div class="range">
+          <select id="critSido" aria-label="시도"></select>
+          <select id="critSgg" aria-label="시군구"></select>
+          <button type="button" id="critAddRegion" class="small-btn">추가</button>
+        </div>
+        <p class="hint">지역을 하나도 넣지 않으면 전 지역입니다.</p>
+      </fieldset>
+      <fieldset>
+        <legend>1단계 · 예산 <small>(최저매각가격, 만원)</small></legend>
+        <div class="range">
+          <input type="number" id="critPmin" min="0" step="100" inputmode="numeric" placeholder="하한">
+          <span>~</span>
+          <input type="number" id="critPmax" min="0" step="100" inputmode="numeric" placeholder="상한">
+        </div>
+        <p class="hint">강의 기준: 최저가 ≤ 보유현금 + 대출한도</p>
+      </fieldset>
+      <fieldset>
+        <legend>2단계 · 물건 종류와 전용면적 <small>(㎡)</small></legend>
+        <div class="crit-types" id="critTypes"></div>
+      </fieldset>
+      <fieldset>
+        <legend>2단계 · 유찰 횟수</legend>
+        <div class="range">
+          <input type="number" id="critFmin" min="0" step="1" inputmode="numeric" placeholder="최소">
+          <span>~</span>
+          <input type="number" id="critFmax" min="0" step="1" inputmode="numeric" placeholder="최대">
+          <span>회</span>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>3단계 · 특수권리</legend>
+        <div class="crit-rights">
+          <label><input type="radio" name="critRights" value="safe"> 권리 단순한 물건만 (신호 있으면 제외)</label>
+          <label><input type="radio" name="critRights" value="special_ok"> 아래 체크한 특수조건은 허용</label>
+        </div>
+        <div class="chips crit-specials" id="critSpecials"></div>
+        <p class="hint">신호는 물건 비고·이해관계인·현황조사서에서 찾습니다. 매각물건명세서는 아직 반영되지 않았어요.</p>
+      </fieldset>
+      <fieldset>
+        <legend>4단계 · 명도 난이도</legend>
+        <select id="critMaxDiff" aria-label="허용 명도 난이도">
+          <option value="하">하만 (소유자 거주·공실)</option>
+          <option value="중">중까지 (점유자 미확인·배당요구 임차인)</option>
+          <option value="상">상까지 (배당요구 없는 임차인 포함)</option>
+          <option value="확인필요">확인필요까지 (현황조사서 없음 포함)</option>
+          <option value="전부">전부 (제외 없이 표시만)</option>
+        </select>
+        <p class="hint">현황조사서로 추정한 난이도예요. 3·4단계 서류는 1·2단계를 통과한 물건만 조사합니다.</p>
+      </fieldset>
+      <fieldset>
+        <legend>5단계 · 건물 (건축물대장)</legend>
+        <table class="crit-s5">
+          <thead><tr><th></th><th>층</th><th>승강기</th><th>주차/세대</th><th>연식</th><th>최소 세대</th><th>1년 거래</th></tr></thead>
+          <tbody id="critS5"></tbody>
+        </table>
+        <p class="hint">건축물대장을 찾지 못한 물건은 제외하지 않고 '미확인'으로 둡니다. '1년 거래'는 같은 건물의 국토부 실거래 건수예요 (실거래가 API 가 동작할 때 적용).</p>
+      </fieldset>
+      <fieldset>
+        <legend>투자성향 템플릿 결과</legend>
+        <div class="crit-io">
+          <label class="small-btn file-btn">결과 JSON 가져오기<input type="file" id="critImport" accept=".json,application/json" hidden></label>
+          <button type="button" id="critExport" class="small-btn">현재 기준 내보내기</button>
+          <button type="button" id="critReset" class="small-btn">기본 기준으로</button>
+        </div>
+        <p class="hint">부가혜택7 '나의 예산 목표 투자 성향 입력 템플릿'에서 저장한 JSON 을 넣으면 기준이 채워집니다.</p>
+      </fieldset>
+      <p class="crit-msg" id="critMsg" role="alert"></p>
+    </div>
+    <footer><button type="button" data-close class="small-btn">취소</button><button type="submit" id="critSave" class="primary-btn">저장</button></footer>
+  </form>
+</dialog>
+<section id="dash" class="dash" aria-labelledby="dashTitle" hidden>
+  <div class="dash-inner">
+    <header class="dash-head">
+      <div><small id="dashDate"></small><h2 id="dashTitle">오늘 볼 물건</h2></div>
+      <button type="button" id="dashClose" class="dash-map">지도 보기</button>
+    </header>
+    <div id="dashBody"><p class="dash-empty">불러오는 중…</p></div>
+  </div>
+</section>
+<section id="scr" class="dash mkt scr" aria-labelledby="scrTitle" hidden>
+  <div class="dash-inner scr-inner">
+    <header class="dash-head">
+      <div><small id="scrMeta">경기 아파트 경매</small><h2 id="scrTitle">저평가 판별</h2></div>
+      <button type="button" id="scrClose" class="dash-map">지도 보기</button>
+    </header>
+    <details class="dash-card sc-form-wrap" open>
+      <summary>조건 <small>(바꾸면 바로 다시 계산)</small></summary>
+      <form id="scrForm" class="sc-form">
+        <label class="sc-wide">지역<select id="scrRegion" multiple size="4"></select></label>
+        <label>전용면적 ㎡<span><input type="number" id="scrAreaMin" inputmode="decimal"> ~ <input type="number" id="scrAreaMax" inputmode="decimal"></span></label>
+        <label>최저가 (억)<span><input type="number" step="0.1" id="scrMinMin" inputmode="decimal"> ~ <input type="number" step="0.1" id="scrMinMax" inputmode="decimal"></span></label>
+        <label>유찰 (회)<span><input type="number" id="scrFailMin" inputmode="numeric"> ~ <input type="number" id="scrFailMax" inputmode="numeric"></span></label>
+        <label>세대수 이상<input type="number" id="scrHH" inputmode="numeric"></label>
+        <label>준공 연도 이후<input type="number" id="scrYr" inputmode="numeric"></label>
+        <label>회전율 % 이상<input type="number" step="0.1" id="scrTurn" inputmode="decimal"></label>
+        <label>연간 거래량 이상<input type="number" id="scrN12" inputmode="numeric"></label>
+        <label>안전마진 % 이상<input type="number" id="scrSafe" inputmode="decimal"></label>
+        <label>입지 목적<select id="scrPreset"><option value="short">단기매도</option><option value="mid">중장기투자</option><option value="live">실거주</option></select></label>
+        <div class="sc-btns"><button type="submit" id="scrApply" class="dash-cta sc-pri">적용</button><button type="button" id="scrReset" class="dash-map">처음 조건</button><button type="button" id="scrClear" class="dash-map">조건 해제</button></div>
+      </form>
+      <p class="dash-foot">세대수·준공·회전율 조건은 값이 확인된 물건만 통과합니다(근거없음은 제외, 아래 카드에 수 표시). 지역은 여러 개 선택 가능.</p>
+    </details>
+    <div id="scrCond" class="sc-cond"></div>
+    <div id="scrCards" class="sc-cards"></div>
+    <div class="dash-card"><h3>후보 TOP 5 · 저평가 판별표</h3><div id="scrTop"><p class="dash-empty">불러오는 중…</p></div></div>
+    <div id="scrDetail" class="dash-card" hidden></div>
+    <div class="dash-card"><h3>조건 통과 전체 <small id="scrAllN"></small></h3><div id="scrAll"></div></div>
+    <div id="scrMethod" class="dash-card dash-foot"></div>
+  </div>
+</section>
+
+<section id="calcPane" class="dash mkt calcp" aria-labelledby="calcTitle" hidden>
+  <div class="dash-inner calc-inner">
+    <header class="dash-head">
+      <div><small>8대 비용 · 세금 · 세율 자동 반영</small><h2 id="calcTitle">세후수익</h2></div>
+      <button type="button" id="calcClose" class="dash-map">지도 보기</button>
+    </header>
+    <iframe id="calcFrame" title="세후수익 계산기"></iframe>
+  </div>
+</section>
+<section id="mkt" class="dash mkt" aria-labelledby="mktTitle" hidden>
+  <div class="dash-inner mkt-inner">
+    <header class="dash-head">
+      <div><small>국토부 실거래 · 최근 12개월</small><h2 id="mktTitle">시세 분석</h2></div>
+      <button type="button" id="mktClose" class="dash-map">지도 보기</button>
+    </header>
+    <div class="mkt-ctrl">
+      <select id="mktRegion" aria-label="지역"></select>
+      <div id="mktTabs" class="mkt-tabs" role="group" aria-label="보기">
+        <button type="button" data-tab="gap" aria-pressed="true">갭투자 가능 단지</button>
+        <button type="button" data-tab="villa" aria-pressed="false">빌라 동단위</button>
+        <button type="button" data-tab="status" aria-pressed="false">데이터 상태</button>
+      </div>
+      <label id="mktRatioWrap" class="mkt-ratio">전세가율
+        <select id="mktRatio"><option value="50">50%↑</option><option value="60" selected>60%↑</option><option value="70">70%↑</option><option value="80">80%↑</option></select>
+      </label>
+    </div>
+    <div id="mktBody" class="dash-card"><p class="dash-empty">불러오는 중…</p></div>
+  </div>
+</section>
+<div id="gate" class="gate" hidden>
+  <form id="gateForm" class="gate-box" autocomplete="off">
+    <h2>경매·공매 지도</h2>
+    <p>비밀번호를 입력하세요.</p>
+    <input type="password" id="gatePw" inputmode="numeric" autocomplete="current-password" aria-label="비밀번호" required>
+    <label class="gate-remember"><input type="checkbox" id="gateRemember" checked> 이 기기에서 기억하기</label>
+    <button type="submit">열기</button>
+    <p id="gateMsg" class="gate-msg" role="alert"></p>
+  </form>
+</div>
+<script src="config.js"></script>
+<script src="app.js?v=20261206h"></script>
+</body>
+</html>
